@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Token Estimator">
+<meta name="theme-color" content="#1A5632">
+<title>Claude Token Cost Estimator — KNB</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --green-900: #0D2B1A;
+    --green-800: #1A5632;
+    --green-700: #1F6B3E;
+    --green-600: #2D8653;
+    --green-400: #4CAF7D;
+    --green-200: #A8D5BB;
+    --green-100: #D4EBE0;
+    --green-50:  #EEF7F2;
+    --gold:      #C9A84C;
+    --gold-light:#F0D89A;
+    --bg:        #0F1F17;
+    --bg2:       #162B1F;
+    --bg3:       #1C3527;
+    --surface:   #213D2E;
+    --border:    rgba(255,255,255,0.08);
+    --border2:   rgba(255,255,255,0.14);
+    --text:      #E8F2EC;
+    --text2:     #9DC4AD;
+    --text3:     #6A9B7E;
+    --mono:      'DM Mono', monospace;
+    --sans:      'Sora', sans-serif;
+    --radius:    12px;
+    --radius-sm: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding-bottom: 2rem;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Header */
+  .header {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 1rem 1.25rem;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .header-left { display: flex; flex-direction: column; gap: 2px; }
+  .header-title { font-size: 15px; font-weight: 600; color: var(--text); letter-spacing: -0.01em; }
+  .header-sub { font-size: 11px; color: var(--text3); font-family: var(--mono); }
+  .header-badge {
+    font-size: 10px; font-family: var(--mono);
+    background: var(--green-800); color: var(--green-200);
+    padding: 3px 8px; border-radius: 20px;
+    border: 1px solid var(--green-600);
+  }
+
+  /* Main */
+  .main { padding: 1.25rem; max-width: 480px; margin: 0 auto; }
+
+  /* Result strip */
+  .result-strip {
+    background: var(--green-800);
+    border: 1px solid var(--green-600);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.5rem;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 12px;
+  }
+  .result-label { font-size: 11px; color: var(--green-200); font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
+  .result-value { font-size: 32px; font-weight: 600; color: #fff; letter-spacing: -0.02em; font-family: var(--mono); }
+  .result-sub { font-size: 11px; color: var(--green-200); margin-top: 3px; }
+  .result-model-badge {
+    font-size: 11px; font-family: var(--mono);
+    background: rgba(0,0,0,0.25);
+    color: var(--green-100);
+    padding: 4px 10px; border-radius: 20px;
+    border: 1px solid rgba(255,255,255,0.15);
+    white-space: nowrap;
+    text-align: center;
+  }
+
+  /* Metric row */
+  .metrics {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 1.5rem;
+  }
+  .metric {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 10px 12px;
+  }
+  .metric-label { font-size: 10px; color: var(--text3); font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px; }
+  .metric-value { font-size: 15px; font-weight: 500; color: var(--text); font-family: var(--mono); }
+
+  /* Section */
+  .section {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 1rem 1.25rem; margin-bottom: 1rem;
+  }
+  .section-title {
+    font-size: 11px; font-family: var(--mono); text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--text3); margin-bottom: 1rem;
+    padding-bottom: 8px; border-bottom: 1px solid var(--border);
+  }
+
+  /* Slider row */
+  .slider-row { margin-bottom: 1.1rem; }
+  .slider-row:last-child { margin-bottom: 0; }
+  .slider-meta { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .slider-name { font-size: 13px; color: var(--text2); }
+  .slider-val { font-size: 14px; font-weight: 500; color: var(--text); font-family: var(--mono); }
+  .slider-hints { display: flex; justify-content: space-between; font-size: 10px; color: var(--text3); margin-top: 4px; font-family: var(--mono); }
+
+  input[type=range] {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 4px; border-radius: 2px;
+    background: var(--bg3); outline: none;
+    cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 20px; height: 20px; border-radius: 50%;
+    background: var(--green-400);
+    border: 3px solid var(--bg);
+    box-shadow: 0 0 0 1px var(--green-600);
+    cursor: pointer; transition: transform 0.1s;
+  }
+  input[type=range]:active::-webkit-slider-thumb { transform: scale(1.2); }
+  input[type=range]::-moz-range-thumb {
+    width: 20px; height: 20px; border-radius: 50%;
+    background: var(--green-400); border: 3px solid var(--bg);
+    cursor: pointer;
+  }
+
+  /* Model selector */
+  .model-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .model-btn {
+    background: var(--bg3); border: 1px solid var(--border2);
+    border-radius: var(--radius-sm); padding: 10px 8px;
+    cursor: pointer; transition: all 0.15s; text-align: center;
+  }
+  .model-btn:active { transform: scale(0.97); }
+  .model-btn.active {
+    background: var(--green-800); border-color: var(--green-600);
+  }
+  .model-name { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 3px; }
+  .model-price { font-size: 10px; color: var(--text3); font-family: var(--mono); }
+  .model-btn.active .model-price { color: var(--green-200); }
+
+  /* Toggle */
+  .toggle-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 0; border-bottom: 1px solid var(--border);
+  }
+  .toggle-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .toggle-info { flex: 1; }
+  .toggle-title { font-size: 13px; color: var(--text); }
+  .toggle-desc { font-size: 11px; color: var(--text3); margin-top: 2px; }
+  .toggle {
+    position: relative; width: 42px; height: 24px; flex-shrink: 0; cursor: pointer;
+  }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-track {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    background: var(--bg3); border-radius: 24px;
+    border: 1px solid var(--border2); transition: all 0.2s;
+  }
+  .toggle-thumb {
+    position: absolute; top: 3px; left: 3px;
+    width: 16px; height: 16px; border-radius: 50%;
+    background: var(--text3); transition: all 0.2s;
+  }
+  .toggle input:checked ~ .toggle-track { background: var(--green-700); border-color: var(--green-500, #2D8653); }
+  .toggle input:checked ~ .toggle-thumb { transform: translateX(18px); background: var(--green-100); }
+
+  /* Breakdown table */
+  .breakdown { margin-top: 1rem; }
+  .breakdown-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 0; border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .breakdown-row:last-child { border-bottom: none; }
+  .breakdown-label { color: var(--text2); }
+  .breakdown-rate { font-size: 11px; color: var(--text3); font-family: var(--mono); margin-top: 2px; }
+  .breakdown-cost { font-family: var(--mono); font-weight: 500; color: var(--text); }
+
+  /* Insight */
+  .insight {
+    background: var(--bg3); border-left: 3px solid var(--green-600);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    padding: 10px 14px; margin-top: 1rem;
+    font-size: 12px; color: var(--text2); line-height: 1.6;
+  }
+  .insight strong { color: var(--green-200); font-weight: 500; }
+
+  /* Savings badge */
+  .savings-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: rgba(76, 175, 125, 0.15); color: var(--green-400);
+    border: 1px solid rgba(76, 175, 125, 0.3);
+    border-radius: 20px; font-size: 11px; font-family: var(--mono);
+    padding: 3px 10px; margin-top: 8px;
+  }
+
+  /* Footer */
+  .footer {
+    text-align: center; margin-top: 2rem; padding: 0 1.25rem;
+    font-size: 11px; color: var(--text3); font-family: var(--mono);
+    line-height: 1.8;
+  }
+
+  /* Install banner */
+  .install-banner {
+    background: var(--surface); border: 1px solid var(--green-600);
+    border-radius: var(--radius); padding: 12px 14px;
+    margin-bottom: 1rem; display: flex; align-items: center;
+    justify-content: space-between; gap: 12px;
+  }
+  .install-text { font-size: 12px; color: var(--text2); }
+  .install-btn {
+    background: var(--green-700); color: var(--green-100);
+    border: 1px solid var(--green-600); border-radius: var(--radius-sm);
+    padding: 6px 14px; font-size: 12px; font-family: var(--sans);
+    cursor: pointer; white-space: nowrap; font-weight: 500;
+  }
+  .install-btn:active { opacity: 0.8; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="header-title">Claude Token Estimator</div>
+    <div class="header-sub">Khazanah Nasional Berhad</div>
+  </div>
+  <div class="header-badge">KNB · Investment Research</div>
+</div>
+
+<div class="main">
+
+  <div id="install-banner" class="install-banner" style="display:none;">
+    <div class="install-text">Add to home screen for quick access anytime</div>
+    <button class="install-btn" id="install-btn">Install</button>
+  </div>
+
+  <!-- Result -->
+  <div class="result-strip">
+    <div>
+      <div class="result-label">Est. monthly API cost</div>
+      <div class="result-value" id="r-total">—</div>
+      <div class="result-sub" id="r-subtitle">—</div>
+      <div class="savings-badge" id="r-savings" style="display:none;">— saved with optimisations</div>
+    </div>
+    <div>
+      <div class="result-model-badge" id="r-model-badge">Sonnet 4.6</div>
+    </div>
+  </div>
+
+  <!-- Metrics -->
+  <div class="metrics">
+    <div class="metric">
+      <div class="metric-label">Sessions/mo</div>
+      <div class="metric-value" id="r-sessions">—</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Input MTok</div>
+      <div class="metric-value" id="r-input-tok">—</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Output MTok</div>
+      <div class="metric-value" id="r-output-tok">—</div>
+    </div>
+  </div>
+
+  <!-- Usage params -->
+  <div class="section">
+    <div class="section-title">Usage parameters</div>
+
+    <div class="slider-row">
+      <div class="slider-meta">
+        <span class="slider-name">Users</span>
+        <span class="slider-val" id="v-users">20</span>
+      </div>
+      <input type="range" id="s-users" min="1" max="100" value="20" step="1" oninput="recalc()">
+      <div class="slider-hints"><span>1</span><span>50</span><span>100</span></div>
+    </div>
+
+    <div class="slider-row">
+      <div class="slider-meta">
+        <span class="slider-name">Sessions per user / day</span>
+        <span class="slider-val" id="v-sessions">5</span>
+      </div>
+      <input type="range" id="s-sessions" min="1" max="20" value="5" step="1" oninput="recalc()">
+      <div class="slider-hints"><span>1</span><span>10</span><span>20</span></div>
+    </div>
+
+    <div class="slider-row">
+      <div class="slider-meta">
+        <span class="slider-name">Working days / month</span>
+        <span class="slider-val" id="v-days">22</span>
+      </div>
+      <input type="range" id="s-days" min="15" max="26" value="22" step="1" oninput="recalc()">
+      <div class="slider-hints"><span>15</span><span>20</span><span>26</span></div>
+    </div>
+  </div>
+
+  <!-- Token size -->
+  <div class="section">
+    <div class="section-title">Token size per session</div>
+
+    <div class="slider-row">
+      <div class="slider-meta">
+        <span class="slider-name">Avg input tokens</span>
+        <span class="slider-val" id="v-input">25,000</span>
+      </div>
+      <input type="range" id="s-input" min="1000" max="200000" value="25000" step="1000" oninput="recalc()">
+      <div class="slider-hints"><span>1K (Q&A)</span><span>25K (report)</span><span>200K (data room)</span></div>
+    </div>
+
+    <div class="slider-row">
+      <div class="slider-meta">
+        <span class="slider-name">Avg output tokens</span>
+        <span class="slider-val" id="v-output">3,000</span>
+      </div>
+      <input type="range" id="s-output" min="200" max="20000" value="3000" step="200" oninput="recalc()">
+      <div class="slider-hints"><span>200 (brief)</span><span>3K (summary)</span><span>20K (board paper)</span></div>
+    </div>
+  </div>
+
+  <!-- Model -->
+  <div class="section">
+    <div class="section-title">Model</div>
+    <div class="model-grid">
+      <div class="model-btn" id="m-haiku" onclick="setModel('haiku')">
+        <div class="model-name">Haiku 4.5</div>
+        <div class="model-price">$1 / $5</div>
+      </div>
+      <div class="model-btn active" id="m-sonnet" onclick="setModel('sonnet')">
+        <div class="model-name">Sonnet 4.6</div>
+        <div class="model-price">$3 / $15</div>
+      </div>
+      <div class="model-btn" id="m-opus" onclick="setModel('opus')">
+        <div class="model-name">Opus 4.6</div>
+        <div class="model-price">$5 / $25</div>
+      </div>
+    </div>
+    <div style="font-size:10px; color:var(--text3); font-family:var(--mono); margin-top:8px; text-align:center;">
+      prices per million tokens · input / output
+    </div>
+  </div>
+
+  <!-- Optimisations -->
+  <div class="section">
+    <div class="section-title">Optimisations</div>
+
+    <div class="toggle-row">
+      <div class="toggle-info">
+        <div class="toggle-title">Prompt caching</div>
+        <div class="toggle-desc">~30% off input — reuse system prompts & templates</div>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="t-cache" onchange="recalc()">
+        <div class="toggle-track"></div>
+        <div class="toggle-thumb"></div>
+      </label>
+    </div>
+
+    <div class="toggle-row">
+      <div class="toggle-info">
+        <div class="toggle-title">Batch API</div>
+        <div class="toggle-desc">50% off — for overnight/non-real-time tasks</div>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="t-batch" onchange="recalc()">
+        <div class="toggle-track"></div>
+        <div class="toggle-thumb"></div>
+      </label>
+    </div>
+  </div>
+
+  <!-- Breakdown -->
+  <div class="section">
+    <div class="section-title">Cost breakdown</div>
+    <div class="breakdown" id="breakdown-rows"></div>
+    <div class="insight" id="r-insight">Adjust the sliders above to generate your estimate.</div>
+  </div>
+
+  <div class="footer">
+    Claude API pricing as of March 2026<br>
+    Estimates are indicative · Enterprise usage billed at API rates<br>
+    Rates: Haiku $1/$5 · Sonnet $3/$15 · Opus $5/$25 per MTok
+  </div>
+
+</div>
+
+<script>
+let currentModel = 'sonnet';
+const RATES = {
+  haiku:  { input: 1,  output: 5,  label: 'Haiku 4.5'  },
+  sonnet: { input: 3,  output: 15, label: 'Sonnet 4.6' },
+  opus:   { input: 5,  output: 25, label: 'Opus 4.6'   }
+};
+
+function setModel(m) {
+  currentModel = m;
+  ['haiku','sonnet','opus'].forEach(x => {
+    document.getElementById('m-'+x).classList.toggle('active', x === m);
+  });
+  save(); recalc();
+}
+
+function fmt(n) {
+  if (n >= 100)  return Math.round(n).toLocaleString();
+  if (n >= 10)   return n.toFixed(1);
+  if (n >= 1)    return n.toFixed(2);
+  return (n * 1000).toFixed(0) + 'K';
+}
+
+function fmtUSD(n) {
+  if (n >= 10000) return '$' + (n/1000).toFixed(1) + 'K';
+  if (n >= 1000)  return '$' + (n/1000).toFixed(2) + 'K';
+  return '$' + Math.round(n).toLocaleString();
+}
+
+function fmtTok(n) {
+  if (n >= 1000) return (n/1000).toFixed(1) + 'B';
+  if (n >= 1)    return n.toFixed(1) + 'M';
+  return (n * 1000).toFixed(0) + 'K';
+}
+
+function recalc() {
+  const users    = +document.getElementById('s-users').value;
+  const sessions = +document.getElementById('s-sessions').value;
+  const inTok    = +document.getElementById('s-input').value;
+  const outTok   = +document.getElementById('s-output').value;
+  const days     = +document.getElementById('s-days').value;
+  const cache    = document.getElementById('t-cache').checked;
+  const batch    = document.getElementById('t-batch').checked;
+  const r        = RATES[currentModel];
+
+  document.getElementById('v-users').textContent    = users;
+  document.getElementById('v-sessions').textContent = sessions;
+  document.getElementById('v-days').textContent     = days;
+  document.getElementById('v-input').textContent    = inTok.toLocaleString();
+  document.getElementById('v-output').textContent   = outTok.toLocaleString();
+
+  const totalSessions = users * sessions * days;
+  const totalInM      = (totalSessions * inTok)  / 1e6;
+  const totalOutM     = (totalSessions * outTok) / 1e6;
+
+  document.getElementById('r-sessions').textContent    = totalSessions.toLocaleString();
+  document.getElementById('r-input-tok').textContent   = fmtTok(totalInM);
+  document.getElementById('r-output-tok').textContent  = fmtTok(totalOutM);
+  document.getElementById('r-model-badge').textContent = r.label;
+
+  const baseInCost  = totalInM  * r.input;
+  const baseOutCost = totalOutM * r.output;
+  const baseCost    = baseInCost + baseOutCost;
+
+  let inDiscount  = 0;
+  let outDiscount = 0;
+  if (cache) inDiscount  = Math.max(inDiscount,  0.30);
+  if (batch) { inDiscount = Math.max(inDiscount, 0.50); outDiscount = Math.max(outDiscount, 0.50); }
+
+  const effInRate  = r.input  * (1 - inDiscount);
+  const effOutRate = r.output * (1 - outDiscount);
+  const inCost     = totalInM  * effInRate;
+  const outCost    = totalOutM * effOutRate;
+  const total      = inCost + outCost;
+  const saved      = baseCost - total;
+
+  document.getElementById('r-total').textContent = fmtUSD(total);
+  document.getElementById('r-subtitle').textContent =
+    `${totalSessions.toLocaleString()} sessions · ${users} users · ${days} days`;
+
+  const savEl = document.getElementById('r-savings');
+  if (saved > 1) {
+    savEl.style.display = 'inline-flex';
+    savEl.textContent   = fmtUSD(saved) + ' saved with optimisations';
+  } else {
+    savEl.style.display = 'none';
+  }
+
+  const rows = document.getElementById('breakdown-rows');
+  rows.innerHTML = `
+    <div class="breakdown-row">
+      <div>
+        <div class="breakdown-label">Input tokens</div>
+        <div class="breakdown-rate">$${effInRate.toFixed(2)}/MTok · ${fmtTok(totalInM)} tokens</div>
+      </div>
+      <div class="breakdown-cost">${fmtUSD(inCost)}</div>
+    </div>
+    <div class="breakdown-row">
+      <div>
+        <div class="breakdown-label">Output tokens</div>
+        <div class="breakdown-rate">$${effOutRate.toFixed(2)}/MTok · ${fmtTok(totalOutM)} tokens</div>
+      </div>
+      <div class="breakdown-cost">${fmtUSD(outCost)}</div>
+    </div>
+    <div class="breakdown-row" style="padding-top:12px;">
+      <div style="font-size:14px; font-weight:500; color:var(--text);">Total / month</div>
+      <div class="breakdown-cost" style="font-size:16px;">${fmtUSD(total)}</div>
+    </div>
+    <div class="breakdown-row" style="border:none;">
+      <div class="breakdown-label">Per user / month</div>
+      <div class="breakdown-cost">${fmtUSD(total / users)}</div>
+    </div>
+  `;
+
+  let insight = '';
+  if (total < 50)        insight = `<strong>Very low cost.</strong> This team can run comfortably on the API. Consider Sonnet 4.6 as your default — it ranks #1 on Anthropic's finance agent benchmark.`;
+  else if (total < 200)  insight = `<strong>Moderate cost.</strong> Well within typical enterprise AI budgets for a research team of this size. NBIM (Norway's sovereign wealth fund) reports 20% weekly time savings at similar usage levels.`;
+  else if (total < 600)  insight = `<strong>Meaningful spend.</strong> Consider batching non-urgent tasks (ESG screening, portfolio monitoring) overnight with Batch API for 50% savings on those workloads.`;
+  else if (total < 2000) insight = `<strong>High volume.</strong> Enable prompt caching for recurring system prompts and templates. Combined with Batch API for overnight reports, you can reduce this by up to 50%.`;
+  else                   insight = `<strong>Enterprise scale.</strong> At this volume, contact Anthropic Sales for volume pricing. Consider Haiku 4.5 for high-frequency, lower-complexity tasks (portfolio screening, data extraction) and Sonnet for research and drafting.`;
+
+  document.getElementById('r-insight').innerHTML = insight;
+
+  save();
+}
+
+function save() {
+  const state = {
+    users:    document.getElementById('s-users').value,
+    sessions: document.getElementById('s-sessions').value,
+    days:     document.getElementById('s-days').value,
+    input:    document.getElementById('s-input').value,
+    output:   document.getElementById('s-output').value,
+    model:    currentModel,
+    cache:    document.getElementById('t-cache').checked,
+    batch:    document.getElementById('t-batch').checked,
+  };
+  try { localStorage.setItem('knb_est', JSON.stringify(state)); } catch(e) {}
+}
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem('knb_est') || 'null');
+    if (!s) return;
+    document.getElementById('s-users').value    = s.users;
+    document.getElementById('s-sessions').value = s.sessions;
+    document.getElementById('s-days').value     = s.days;
+    document.getElementById('s-input').value    = s.input;
+    document.getElementById('s-output').value   = s.output;
+    document.getElementById('t-cache').checked  = s.cache;
+    document.getElementById('t-batch').checked  = s.batch;
+    setModel(s.model || 'sonnet');
+  } catch(e) {}
+}
+
+/* PWA service worker */
+const SW_SRC = `
+self.addEventListener('install', e => { self.skipWaiting(); });
+self.addEventListener('activate', e => { clients.claim(); });
+self.addEventListener('fetch', e => {
+  if (e.request.url.includes('fonts.googleapis') || e.request.url.includes('fonts.gstatic')) {
+    e.respondWith(caches.open('knb-fonts').then(c => c.match(e.request).then(r => r || fetch(e.request).then(res => { c.put(e.request, res.clone()); return res; }))));
+    return;
+  }
+  if (e.request.url === location.origin + '/' || e.request.url.includes('knb-token')) {
+    e.respondWith(caches.open('knb-v1').then(c => c.match(e.request).then(r => r || fetch(e.request))));
+  }
+});`;
+
+if ('serviceWorker' in navigator) {
+  const blob = new Blob([SW_SRC], { type: 'application/javascript' });
+  const url  = URL.createObjectURL(blob);
+  navigator.serviceWorker.register(url).then(() => URL.revokeObjectURL(url)).catch(() => {});
+}
+
+/* PWA install prompt */
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('install-banner').style.display = 'flex';
+});
+document.getElementById('install-btn').addEventListener('click', () => {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(() => {
+      deferredPrompt = null;
+      document.getElementById('install-banner').style.display = 'none';
+    });
+  }
+});
+window.addEventListener('appinstalled', () => {
+  document.getElementById('install-banner').style.display = 'none';
+});
+
+load();
+recalc();
+</script>
+
+<!-- PWA manifest injected inline -->
+<script>
+const manifest = {
+  name: "Claude Token Estimator — KNB",
+  short_name: "Token Est.",
+  description: "Estimate monthly Claude API token costs for investment research teams",
+  start_url: ".",
+  display: "standalone",
+  background_color: "#0F1F17",
+  theme_color: "#1A5632",
+  orientation: "portrait",
+  icons: [
+    { src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='32' fill='%231A5632'/><text x='96' y='130' font-size='100' text-anchor='middle' fill='%234CAF7D'>T</text></svg>", sizes: "192x192", type: "image/svg+xml" }
+  ]
+};
+const mUrl = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
+const link  = document.createElement('link');
+link.rel    = 'manifest';
+link.href   = mUrl;
+document.head.appendChild(link);
+</script>
+</body>
+</html>
